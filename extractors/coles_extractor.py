@@ -466,18 +466,32 @@ def _parse_search_result(item: dict) -> Optional[ProductItem]:
     except (ValueError, TypeError):
         was_price = 0.0
 
-    # Detect specials
-    is_special = online_special or (was_price > 0 and was_price > price)
-    special_desc = ""
-    if is_special and was_price > 0:
-        special_desc = f"Was ${was_price:.2f}"
-    elif promotion_type and promotion_type != "NOT_SET":
-        is_special = True
-        special_desc = promotion_type.replace("_", " ").title()
+    # Detect specials. LEDGER #43 (ai-studio live search, 2026-11-25 — user:
+    # "all of them are showing on specials when it is wrong... normal price
+    # is 14.50... it is also not showing the was pricing"). A Coles row can
+    # carry THREE different things, and they must read differently:
+    #   (a) a PRICE CUT        -> "Was $11.50"            (the single price dropped)
+    #   (b) a MULTI-BUY deal   -> "2 for $14.50"          (the single price is the
+    #        NORMAL price — live payload, Ben & Jerry's 458mL: now 14.5, was 0,
+    #        onlineSpecial true, promotionType SPECIAL, offerDescription "Pick
+    #        any 2 for $14.50", multiBuyPromotion {minQuantity 2, reward 7.25}).
+    #        The old code stamped these bare "Special" (the promotionType
+    #        title) and, because that text was non-empty, NEVER wrote the deal
+    #        — 598 of this week's 1,944 Coles "specials" carry that bare tag.
+    #   (c) a LOYALTY / NEW-LINE tag ("NEW", "TRIPLE_POINTS") -> NOT a special
+    #        at all (the old branch turned promotionType NEW into "New").
+    # A special Coles publishes without a was-price (fresh produce weekly
+    # deals) stays "Special" — no was-price exists to show.
+    price_cut = was_price > 0 and was_price > price
+    promo_is_price = (
+        bool(promotion_type)
+        and promotion_type.upper() not in ("NOT_SET", "NEW")
+        and "POINT" not in promotion_type.upper()
+    )
 
     # D-MB2 best-effort multi-buy capture (probe 2026-09-04: live
     # payloads carry pricing.multiBuyPromotion = {type, minQuantity,
-    # reward}; reward is the bundle TOTAL). Absent -> defaults 0.
+    # reward}). Absent -> defaults 0.
     # USER REVISION 2026-09-05 (Any-N rate-eligible): a captured deal
     # also composes the specials desc ("Any 2 | $9.00") when no other
     # promo desc exists, so adds/syncs write the encoded M/N cell and
@@ -487,16 +501,38 @@ def _parse_search_result(item: dict) -> Optional[ProductItem]:
         promo = {}
     multi_buy_qty = 0
     multi_buy_total = 0.0
+    mb_terms = ""
     try:
         qty = int(promo.get("minQuantity", 0) or 0)
         tot = float(promo.get("reward", 0.0) or 0.0)
         if qty >= 2 and tot > 0:
             multi_buy_qty, multi_buy_total = qty, tot
-            if not special_desc:
-                is_special = True
-                special_desc = f"Any {qty} | ${tot:.2f}"
+            # The store's own wording is the deal ("Pick any 2 for $14.50"
+            # -> "2 for $14.50"): live-proven 2026-11-25 that `reward` is
+            # the PER-UNIT rate of the deal (7.25 x 2), not the bundle
+            # total — so it can never word the deal itself.
+            m = re.search(
+                r"(\d+)\s+for\s+\$?\s*([0-9]+(?:\.[0-9]{1,2})?)",
+                str((pricing or {}).get("offerDescription") or ""),
+            )
+            if m:
+                mb_terms = f"{int(m.group(1))} for ${float(m.group(2)):.2f}"
+            else:
+                mb_terms = f"Any {qty} | ${tot:.2f}"
     except (TypeError, ValueError):
         pass
+
+    is_special = price_cut or online_special or promo_is_price or bool(mb_terms)
+    parts = []
+    if price_cut:
+        parts.append(f"Was ${was_price:.2f}")
+    elif promo_is_price and not mb_terms:
+        parts.append(promotion_type.replace("_", " ").title())
+    if mb_terms:
+        parts.append(mb_terms)
+    if is_special and not parts:
+        parts.append("Special")
+    special_desc = " · ".join(parts)
 
     # Use description as fallback name if it's more descriptive
     display_name = name

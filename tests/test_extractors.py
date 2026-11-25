@@ -505,6 +505,114 @@ class TestColesExtractor(unittest.TestCase):
         self.assertTrue(item.is_special)
         self.assertEqual(item.special_desc, "Half Price")
 
+    # LEDGER #43 (ai-studio live search, 2026-11-25 — user: "all of them are
+    # showing on specials when it is wrong chocolate fudge icecream normal
+    # price is 14.50... so coles is wrong it is also not showing the was
+    # pricing"). Fixtures = the REAL pricing blocks of the live search
+    # payload (Scrape.do __NEXT_DATA__, q="ben & jerry's").
+    def test_c43_multibuy_only_keeps_the_deal_words(self):
+        """A buy-2 deal at the NORMAL single price words the deal — never a bare 'Special'."""
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "id": "7806090",
+            "name": "Chocolate Fudge Brownie Ice Cream Tub",
+            "brand": "Ben & Jerry's",
+            "size": "458mL",
+            "pricing": {
+                "now": 14.5,
+                "onlineSpecial": True,
+                "promotionType": "SPECIAL",
+                "comparable": "$3.17/ 100mL",
+                "multiBuyPromotion": {
+                    "type": "MultibuyMultiSku",
+                    "id": "731554295",
+                    "minQuantity": 2,
+                    "reward": 7.25,
+                },
+                "offerDescription": "Pick any 2 for $14.50",
+            },
+        })
+        self.assertTrue(item.is_special)
+        self.assertEqual(item.special_desc, "2 for $14.50")
+        # the D-MB2 capture fields are untouched by the wording change
+        self.assertEqual(item.multi_buy_qty, 2)
+        self.assertAlmostEqual(item.multi_buy_total, 7.25)
+
+    def test_c43_price_cut_reads_was_price(self):
+        """A real single-price cut keeps 'Was $X' (live: Cookie Vermont-ster)."""
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "id": "7745461",
+            "name": "Cookie Vermont-ster Sundae Ice Cream Tub",
+            "brand": "Ben & Jerry's",
+            "size": "427mL",
+            "pricing": {
+                "now": 10,
+                "was": 11.5,
+                "onlineSpecial": True,
+                "promotionType": "SPECIAL",
+                "comparable": "$2.34/ 100mL",
+                "saveAmount": 1.5,
+            },
+        })
+        self.assertTrue(item.is_special)
+        self.assertEqual(item.special_desc, "Was $11.50")
+
+    def test_c43_new_line_is_not_a_special(self):
+        """promotionType NEW is a new-line tag, not a price deal (live: Sandwiches Cookie Dough 4 Pack)."""
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "id": "1954378",
+            "name": "Sandwiches Cookie Dough 4 Pack",
+            "brand": "Ben & Jerry's",
+            "size": "272mL",
+            "pricing": {
+                "now": 12.5,
+                "promotionType": "NEW",
+                "comparable": "$4.60/ 100mL",
+            },
+        })
+        self.assertFalse(item.is_special)
+        self.assertEqual(item.special_desc, "")
+
+    def test_c43_loyalty_points_are_not_a_price_special(self):
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "name": "Coles Laundry Liquid 4L",
+            "pricing": {"now": 9.0, "promotionType": "TRIPLE_POINTS"},
+        })
+        self.assertFalse(item.is_special)
+
+    def test_c43_special_without_was_price_stays_special(self):
+        """Fresh-produce weekly deals carry no was-price — still a special, honestly bare."""
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "name": "Blueberries 170g",
+            "pricing": {"now": 3.9, "onlineSpecial": True, "promotionType": "SPECIAL"},
+        })
+        self.assertTrue(item.is_special)
+        self.assertEqual(item.special_desc, "Special")
+
+    def test_c43_price_cut_plus_multibuy_shows_both(self):
+        from extractors.coles_extractor import _parse_search_result as parse
+
+        item = parse({
+            "name": "Test Yoghurt 700g",
+            "pricing": {
+                "now": 8.0,
+                "was": 10.0,
+                "multiBuyPromotion": {"minQuantity": 2, "reward": 4.0},
+                "offerDescription": "Pick any 2 for $8.00",
+            },
+        })
+        self.assertTrue(item.is_special)
+        self.assertEqual(item.special_desc, "Was $10.00 · 2 for $8.00")
+
 
 # =========================================================================
 # Test Hub
