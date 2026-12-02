@@ -621,6 +621,14 @@ def fetch_woolworths_search_noauth(
     products: list[ProductItem] = []
     seen: set[str] = set()
     for actual in raw_products[:page_size]:
+        # USER RULING 2026-12-02 ("market place item should never ever
+        # appear in the live search"): 3P marketplace rows are dropped at
+        # the source — the same flag the Wednesday walk has always filtered
+        # (live-proven on "face mist": Baxter Blue $61.59, the $175.99
+        # "UK PLUG" steamer and the "3.4 oz" imports all carry
+        # IsMarketProduct=true; the real first-party Sukin mist false).
+        if actual.get("IsMarketProduct"):
+            continue
         name = actual.get("DisplayName") or actual.get("Name", "")
         if not name or name.lower() in seen:
             continue
