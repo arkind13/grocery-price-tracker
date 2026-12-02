@@ -474,6 +474,17 @@ def fetch_woolworths_search(
         for item in raw_products:
             # Search results have a nested structure with 'Products' key
             actual_product = item.get("Products", [{}])[0] if isinstance(item.get("Products"), list) else item
+            # USER RULING 2026-12-02 ("market place item should never ever
+            # appear in the live search"): the search API mixes Woolworths'
+            # own shelf with 3P marketplace listings (IsMarketProduct=true —
+            # live-proven on "face mist": the $61.59 Baxter Blue, the $175.99
+            # "UK PLUG" steamer, the "3.4 oz" imports, while the real Sukin
+            # mist carries false). The Wednesday walk has always dropped
+            # them; the live engine now does too. Also: a marketplace row
+            # is never instore-available (InstoreIsAvailable=false on every
+            # market row probed) — belt-and-braces skip both shapes.
+            if actual_product.get("IsMarketProduct"):
+                continue
             name = actual_product.get("DisplayName") or actual_product.get("Name", "")
             if not name or name.lower() in seen:
                 continue
