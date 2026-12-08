@@ -340,6 +340,25 @@ no fallback, no investigation.
 
 ## Wednesday
 
+> **PAUSED (Woolworths leg only, since 2026-12-08 — user order during
+> Woolworths' December 2026 cyber-attack shutdown & security review):**
+> - Laptop 5am task (`laptop/run-ww-then-coles.bat`): Woolworths walk
+>   (`core/ww_catalogue_walk.py`) commented out; the Coles specials sweep
+>   right below it still runs normally at 5am.
+> - VPS `ubuntu` crontab (pre-pause backup at
+>   `/home/ubuntu/scripts/crontab.backup-20261208-pre-ww-pause`): the 4
+>   Woolworths-related Wednesday lines are commented with
+>   `# PAUSED 2026-12-08` — `ww-check` (missed-run alarm),
+>   `digest?kind=multibuy` (hits WW Buy More Save More), `trolley/cron`
+>   (live-searches WW via sidecar), and `wednesday-reminder --scan`
+>   (manual WW docx nudge). ALDI walk, ALDI specials, Coles specials,
+>   Amazon re-check, local deals and mall deals stay active.
+> - To resume once Woolworths confirms cleanup is done: uncomment the
+>   `ww_catalogue_walk.py` line in `laptop/run-ww-then-coles.bat` and
+>   uncomment the 4 `# PAUSED 2026-12-08` lines in the VPS crontab (or
+>   revamp `core/ww_catalogue_walk.py` first if WW tightens backend
+>   protection).
+
 Paste your Woolworths list + specials into the two .docx files, run
 `wednesday`, get: prices overwritten, specials posted (topic 206), the
 ONE coded list (topic 208), a parity line. 14s measured. No pause, no

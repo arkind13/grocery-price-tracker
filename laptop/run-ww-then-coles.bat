@@ -14,8 +14,11 @@ if exist laptop\ww-upload.env (
   for /f "usebackq tokens=1,* delims==" %%A in ("laptop\ww-upload.env") do set "%%A=%%B"
 )
 
-echo === Woolworths walk ===
-"C:\Users\User.DESKTOP-R2G441H\anaconda3\python.exe" core\ww_catalogue_walk.py --polite-ms 2200
+echo === Woolworths walk PAUSED 2026-12-08 (WW cyber incident / security review) ===
+rem PAUSED 2026-12-08 (user order): do not hit woolworths.com.au until WW confirms
+rem their security cleanup is complete. Uncomment the line below to resume.
+rem "C:\Users\User.DESKTOP-R2G441H\anaconda3\python.exe" core\ww_catalogue_walk.py --polite-ms 2200
+echo Skipped Woolworths walk (paused pending WW security review).
 echo.
 
 echo === Coles specials sweep (full walk retired 2026-11-05) ===
